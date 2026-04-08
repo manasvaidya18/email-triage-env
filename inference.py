@@ -29,7 +29,8 @@ from openai import OpenAI
 
 API_BASE_URL  = os.getenv("API_BASE_URL",  "https://router.huggingface.co/v1")
 MODEL_NAME    = os.getenv("MODEL_NAME",    "Qwen/Qwen2.5-72B-Instruct")
-API_KEY       = os.getenv("HF_TOKEN") or os.getenv("OPENAI_API_KEY") or "hf_placeholder"
+HF_TOKEN      = os.getenv("HF_TOKEN")
+API_KEY       = HF_TOKEN or os.getenv("OPENAI_API_KEY")
 ENV_BASE_URL  = os.getenv("ENV_BASE_URL",  "http://localhost:7860")
 BENCHMARK     = "email_triage_v1"
 
