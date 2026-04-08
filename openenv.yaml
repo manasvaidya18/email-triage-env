@@ -1,0 +1,86 @@
+name: email-triage-openenv
+version: "1.0.0"
+description: >
+  Email Triage — a real-world OpenEnv environment where AI agents learn to
+  process a corporate email inbox by classifying emails, assigning priorities,
+  drafting replies, and identifying spam.
+author: "OpenEnv Submission"
+tags:
+  - openenv
+  - email
+  - nlp
+  - classification
+  - real-world
+
+tasks:
+  - name: classify_single
+    description: "Assign the correct category label to a single email."
+    difficulty: easy
+    max_steps: 5
+    reward_range: [-1.0, 1.0]
+    success_threshold: 1.0
+
+  - name: prioritize_inbox
+    description: "Label and prioritise 5 diverse emails by category and urgency."
+    difficulty: medium
+    max_steps: 20
+    reward_range: [-1.0, 1.0]
+    success_threshold: 0.6
+
+  - name: full_triage
+    description: >
+      Full triage of 10 emails: assign labels, set priorities,
+      draft replies for action-required emails, and flag spam.
+    difficulty: hard
+    max_steps: 50
+    reward_range: [-1.0, 1.0]
+    success_threshold: 0.5
+
+observation_space:
+  type: object
+  description: "Current inbox state with emails, processing status, and last action feedback."
+  fields:
+    inbox:            "List of Email objects (id, sender, subject, body, timestamp, has_attachment)"
+    current_email_id: "ID of the email currently in focus"
+    processed_count:  "Number of emails with at least one action applied"
+    total_emails:     "Total inbox size for this episode"
+    step_number:      "Current step within the episode"
+    task_name:        "Active task identifier"
+    task_description: "Natural language task instructions"
+    last_action_result: "Text feedback on the most recent action"
+    drafted_replies:  "Map of email_id to drafted reply text"
+    labels_applied:   "Map of email_id to assigned label"
+    priorities_assigned: "Map of email_id to priority (1–5)"
+
+action_space:
+  type: object
+  description: "A single structured action object per step."
+  action_types:
+    label_email:    "Assign a category label (urgent/follow_up/informational/spam/meeting_request/billing/support)"
+    set_priority:   "Set urgency priority 1 (highest) to 5 (lowest)"
+    draft_reply:    "Compose a reply to an email"
+    archive_email:  "Archive a processed email"
+    flag_spam:      "Mark email as spam"
+    no_op:          "No action (penalised)"
+
+reward:
+  type: shaped
+  range: [-1.0, 1.0]
+  description: >
+    Per-step shaped reward with partial credit for each action.
+    Labels: +0.40 correct / -0.10 wrong.
+    Priority: graded by distance from ground truth.
+    Reply: scored by length and relevance.
+    Spam flag: +0.30 TP / -0.20 FP.
+    no_op: -0.05 penalty.
+
+endpoints:
+  reset: "POST /reset"
+  step:  "POST /step"
+  state: "GET  /state"
+  tasks: "GET  /tasks"
+  grade: "POST /grade"
+
+server:
+  port: 7860
+  framework: fastapi
