@@ -188,4 +188,6 @@ def run_grader(task_name: str, env: EmailTriageEnv) -> float:
     if entry is None:
         raise ValueError(f"Unknown task '{task_name}'. Available: {list(TASK_REGISTRY)}")
     grader: Callable[[EmailTriageEnv], float] = entry["grader"]
-    return grader(env)
+    raw_score = grader(env)
+    # Ensure score is strictly between 0 and 1
+    return max(0.001, min(0.999, float(raw_score)))
