@@ -181,9 +181,24 @@ def grade_full_triage(env: EmailTriageEnv) -> float:
     return round(min(max(final, 0.0), 1.0), 4)
 
 TASK_REGISTRY: Dict[str, Dict] = {
-    "classify_single": {"grader": grade_classify_single, "max_steps": 5},
-    "prioritize_inbox": {"grader": grade_prioritize_inbox, "max_steps": 20},
-    "full_triage": {"grader": grade_full_triage, "max_steps": 50},
+    "classify_single": {
+        "description": "Assign the correct category label to a single email.",
+        "difficulty": "easy",
+        "grader": grade_classify_single, 
+        "max_steps": 5
+    },
+    "prioritize_inbox": {
+        "description": "Triage 5 dynamic emails with escalating priorities.",
+        "difficulty": "medium",
+        "grader": grade_prioritize_inbox, 
+        "max_steps": 20
+    },
+    "full_triage": {
+        "description": "Full inbox management with SLAs, consequences, and advanced tools.",
+        "difficulty": "hard",
+        "grader": grade_full_triage, 
+        "max_steps": 50
+    },
 }
 
 def run_grader(task_name: str, env: EmailTriageEnv) -> float:
