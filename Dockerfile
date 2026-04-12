@@ -28,10 +28,10 @@ USER envuser
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1
 
-EXPOSE 8000
+EXPOSE 7860
 
 # Automated healthcheck to communicate readiness to orchestration platforms (e.g., Kubernetes/Docker Compose)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import requests; requests.get('http://localhost:8000/tasks')"
+  CMD python -c "import requests; requests.get('http://localhost:7860/tasks')"
 
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "server.py"]
