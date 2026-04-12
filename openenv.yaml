@@ -62,6 +62,18 @@ action_space:
     archive_email:  "Archive a processed email"
     flag_spam:      "Mark email as spam"
     no_op:          "No action (penalised)"
+    batch_reply:    "Reply addressing multiple related emails"
+    create_thread_summary: "Synthesizes email thread into an executive brief"
+    identify_duplicates: "Marks emails asking the same question"
+    forward_to:     "Send email to appropriate department (Sales/Legal/Support)"
+    escalate:       "Flag for manager review with reason"
+    assign_to_team_member: "Delegate with context"
+    create_calendar_event: "Extract meeting details and schedule"
+    set_reminder:   "Follow up on email in N days"
+    search_history: "Look up previous emails from this sender"
+    request_clarification: "Reply asking for missing information"
+    mark_waiting_on: "Track emails pending external response"
+    flag_for_legal: "Send to compliance review"
 
 reward:
   type: shaped

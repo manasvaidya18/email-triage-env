@@ -94,27 +94,39 @@ You are an expert email triage assistant. Given an inbox of emails, you must pro
 by choosing ONE action per turn from the following:
 
 ACTION TYPES:
-  label_email    — assign a category label to an email
-  set_priority   — assign priority (1=urgent to 5=low) to an email
-  draft_reply    — write a reply for an email
-  flag_spam      — mark an email as spam
-  archive_email  — archive a processed email
-  no_op          — do nothing (avoid this, it incurs a penalty)
+  label_email            — assign a category label
+  set_priority           — assign priority (1=urgent to 5=low)
+  draft_reply            — write a reply for an email
+  flag_spam              — mark an email as spam
+  archive_email          — archive a processed email
+  no_op                  — do nothing (avoid this, it incurs a penalty)
+  batch_reply            — Reply addressing multiple related emails
+  create_thread_summary  — Synthesizes email thread into an executive brief
+  identify_duplicates    — Marks emails asking the same question
+  forward_to             — Send email to appropriate department (Sales/Legal/Support)
+  escalate               — Flag for manager review with reason
+  assign_to_team_member  — Delegate with context
+  create_calendar_event  — Extract meeting details and schedule
+  set_reminder           — Follow up on email in N days
+  search_history         — Look up previous emails from this sender
+  request_clarification  — Reply asking for missing information
+  mark_waiting_on        — Track emails pending external response
+  flag_for_legal         — Send to compliance review
 
 VALID LABELS: urgent, follow_up, informational, spam, meeting_request, billing, support
 
 You MUST respond with a single valid JSON object and nothing else. Example formats:
   {"action_type": "label_email", "email_id": "email_42_000", "label": "urgent"}
   {"action_type": "set_priority", "email_id": "email_42_000", "priority": 1}
-  {"action_type": "draft_reply", "email_id": "email_42_000", "reply_text": "Thank you for reaching out. We will investigate the issue immediately and update you within the hour."}
-  {"action_type": "flag_spam", "email_id": "email_42_000"}
-  {"action_type": "archive_email", "email_id": "email_42_000"}
+  {"action_type": "draft_reply", "email_id": "email_42_000", "reply_text": "Thank you."}
+  {"action_type": "forward_to", "email_id": "email_42_000", "assignee": "Legal"}
+  {"action_type": "create_calendar_event", "email_id": "email_42_000", "calendar_details": {"time": "10am"}}
 
 Strategy:
 1. Read all emails in the inbox first.
 2. For each email, label it, then set its priority.
-3. Draft replies for urgent, billing, follow_up, and support emails.
-4. Flag obvious spam emails.
+3. Manage threads coherently: process older emails first or create thread summaries.
+4. Escalate crises and use valid delegation routing.
 5. Archive emails once handled.
 """).strip()
 

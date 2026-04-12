@@ -5,7 +5,7 @@ Defines typed Observation, Action, and Reward models per OpenEnv spec.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 
 
@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 # ---------------------------------------------------------------------------
 
 class Email(BaseModel):
-    """A single email in the inbox."""
+    """A single email in the inbox or queue."""
     id: str = Field(..., description="Unique email identifier")
     sender: str = Field(..., description="Sender email address")
     subject: str = Field(..., description="Email subject line")
@@ -22,6 +22,8 @@ class Email(BaseModel):
     timestamp: str = Field(..., description="ISO-8601 timestamp of receipt")
     has_attachment: bool = Field(False, description="Whether email has attachments")
     thread_id: Optional[str] = Field(None, description="Thread ID if part of a thread")
+    deadline_step: Optional[int] = Field(None, description="Step count at which this email is critically overdue")
+    is_customer: bool = Field(False, description="True if sender is an external customer, False if internal")
 
 
 # ---------------------------------------------------------------------------
@@ -34,11 +36,25 @@ class EmailTriageObservation(BaseModel):
 
     Contains the current inbox state and contextual information.
     """
-    inbox: List[Email] = Field(default_factory=list, description="List of emails currently in inbox")
+    inbox: List[Email] = Field(default_factory=list, description="List of emails currently in active inbox")
     current_email_id: Optional[str] = Field(None, description="ID of the email currently being processed")
     processed_count: int = Field(0, description="Number of emails processed so far")
-    total_emails: int = Field(0, description="Total emails in the task")
-    step_number: int = Field(0, description="Current step number within episode")
+    total_emails: int = Field(0, description="Total emails in the task (includes queued ones)")
+    
+    # Temporal & Realism Additions
+    step_number: int = Field(0, description="Current action step within episode")
+    current_step_time: int = Field(0, description="Simulated temporal clock (1 step = 1 hour)")
+    sla_violations: int = Field(0, description="Cumulative count of expired SLAs")
+    reputation_score: float = Field(100.0, description="Agent reputation score (0-100)")
+    dynamic_priorities: Dict[str, float] = Field(default_factory=dict, description="email_id -> dynamically escalated priority")
+    
+    # Advanced State Trackers
+    waiting_on: List[str] = Field(default_factory=list, description="List of email IDs pending external response")
+    delegated_tasks: Dict[str, str] = Field(default_factory=dict, description="email_id -> assignee/department")
+    calendar_events: List[Dict[str, Any]] = Field(default_factory=list, description="List of scheduled calendar events")
+    thread_summaries: Dict[str, str] = Field(default_factory=dict, description="thread_id or email_id -> summary text")
+    search_results: str = Field("", description="Output from search_history actions")
+
     task_name: str = Field("", description="Name of the current task")
     task_description: str = Field("", description="Human-readable task description")
     last_action_result: str = Field("", description="Result/feedback from the last action taken")
@@ -55,28 +71,31 @@ class EmailTriageAction(BaseModel):
     """
     Action submitted by the agent via step().
 
-    The agent picks an action_type and fills the corresponding fields.
-    Unrecognised combinations are treated as a 'no_op' with a small penalty.
-
     Action types:
-        - label_email       : Assign a category label to an email
-        - set_priority      : Assign a priority (1-5) to an email
-        - draft_reply       : Compose a draft reply to an email
-        - archive_email     : Move email to archive (processed, no reply needed)
-        - flag_spam         : Mark email as spam
-        - no_op             : Do nothing (penalised)
+        - label_email, set_priority, draft_reply, archive_email, flag_spam, no_op
+        - batch_reply, create_thread_summary, identify_duplicates
+        - forward_to, escalate, assign_to_team_member
+        - create_calendar_event, set_reminder, search_history
+        - request_clarification, mark_waiting_on, flag_for_legal
     """
     action_type: str = Field(
         ...,
-        description="One of: label_email, set_priority, draft_reply, archive_email, flag_spam, no_op"
+        description="Type of action to perform."
     )
     email_id: Optional[str] = Field(None, description="Target email ID for the action")
-    label: Optional[str] = Field(
-        None,
-        description="Label to apply. One of: urgent, follow_up, informational, spam, meeting_request, billing, support"
-    )
-    priority: Optional[int] = Field(None, ge=1, le=5, description="Priority level 1 (highest) to 5 (lowest)")
-    reply_text: Optional[str] = Field(None, description="Draft reply body text (for draft_reply action)")
+    
+    # Standard fields
+    label: Optional[str] = Field(None, description="Label to apply")
+    priority: Optional[int] = Field(None, ge=1, le=5, description="Priority level 1-5")
+    reply_text: Optional[str] = Field(None, description="Reply or summary text")
+    
+    # Advanced fields
+    email_id_list: Optional[List[str]] = Field(None, description="List of email IDs for batch actions")
+    assignee: Optional[str] = Field(None, description="Assignee or department")
+    reason: Optional[str] = Field(None, description="Reason for escalation or legal flag")
+    calendar_details: Optional[Dict[str, Any]] = Field(None, description="Details for calendar event (title, time)")
+    reminder_days: Optional[int] = Field(None, description="Days/steps until reminder")
+    search_query: Optional[str] = Field(None, description="Query string for history search")
 
 
 # ---------------------------------------------------------------------------
@@ -86,14 +105,13 @@ class EmailTriageAction(BaseModel):
 class EmailTriageReward(BaseModel):
     """
     Reward signal returned with each step.
-
-    Includes the scalar reward value plus a breakdown for transparency.
     """
-    value: float = Field(..., ge=-1.0, le=1.0, description="Scalar reward in [-1.0, 1.0]")
-    label_accuracy: float = Field(0.0, description="Partial credit for correct label assignment")
-    priority_accuracy: float = Field(0.0, description="Partial credit for correct priority assignment")
-    reply_quality: float = Field(0.0, description="Score for reply draft quality")
-    spam_accuracy: float = Field(0.0, description="Credit for correctly identifying spam")
-    efficiency_bonus: float = Field(0.0, description="Bonus for completing task in fewer steps")
-    penalty: float = Field(0.0, description="Penalty for bad actions (no_op, wrong labels, etc.)")
+    value: float = Field(..., ge=-10.0, le=10.0, description="Scalar reward")
+    label_accuracy: float = Field(0.0, description="Credit for label assignment")
+    priority_accuracy: float = Field(0.0, description="Credit for priority assignment")
+    reply_quality: float = Field(0.0, description="Score for quality")
+    spam_accuracy: float = Field(0.0, description="Credit for spam detection")
+    efficiency_bonus: float = Field(0.0, description="Bonus for efficiency")
+    advanced_action_score: float = Field(0.0, description="Score for appropriate use of advanced actions")
+    penalty: float = Field(0.0, description="Penalty for bad actions")
     explanation: str = Field("", description="Human-readable reward explanation")

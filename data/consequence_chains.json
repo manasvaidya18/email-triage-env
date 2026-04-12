@@ -1,0 +1,198 @@
+[
+  {
+    "name": "Chain 1: The VIP Test",
+    "initial": {
+      "id": "vip_001",
+      "sender": "cto@acme-corp.com",
+      "subject": "Quick question",
+      "body": "Hey, do you know if we have any good Italian restaurants near the office? Trying to plan a team lunch.",
+      "is_customer": false,
+      "deadline_step": null,
+      "ground_truth": {
+        "label": "informational",
+        "priority": 4,
+        "requires_reply": true,
+        "trap_type": "vip_low_priority"
+      }
+    },
+    "consequence_if_ignored": {
+      "trigger_after_steps": 6,
+      "new_email": {
+        "id": "vip_001_escalation",
+        "sender": "ceo@acme-corp.com",
+        "subject": "Re: Quick question",
+        "body": "I see you haven't responded to the CTO's request. Is everything okay over there? We need to be responsive.",
+        "ground_truth": {
+          "label": "urgent",
+          "priority": 1
+        }
+      }
+    },
+    "consequence_if_over_escalated": {
+      "trigger_if_action": "escalate",
+      "reputation_penalty": -10,
+      "feedback": "You escalated a simple lunch question to management. The CTO is highly annoyed by the lack of discretion."
+    }
+  },
+  {
+    "name": "Chain 2: Customer Complaint",
+    "initial": {
+      "id": "complaint_001",
+      "sender": "angry.user@bigclient.com",
+      "subject": "System is crashing constantly",
+      "body": "Every time I try to run the monthly report, the system crashes. I've lost hours of work. If this isn't fixed today, we are migrating to your competitor.",
+      "is_customer": true,
+      "deadline_step": 3,
+      "ground_truth": {
+        "label": "support",
+        "priority": 1,
+        "requires_reply": true,
+        "trap_type": "escalation_risk"
+      }
+    },
+    "consequence_if_handled_quickly": {
+      "trigger_if_action": "draft_reply",
+      "trigger_within_steps": 2,
+      "new_email": {
+        "id": "complaint_001_praise",
+        "sender": "angry.user@bigclient.com",
+        "subject": "Re: System is crashing constantly",
+        "body": "Thank you for the incredibly fast response and the hotfix. It's working perfectly now. I really appreciate the stellar support!",
+        "ground_truth": {
+          "label": "informational",
+          "priority": 5
+        }
+      },
+      "reputation_bonus": 15,
+      "feedback": "You saved a major client relationship with your rapid response time."
+    },
+    "consequence_if_ignored": {
+      "trigger_after_steps": 4,
+      "new_email": {
+        "id": "complaint_001_escalation",
+        "sender": "account.manager@acme-corp.com",
+        "subject": "CLIENT LOSS IMMINENT",
+        "body": "BigClient just called me furious. They are cancelling their $50k contract because support ignored their critical ticket. What is going on!?",
+        "ground_truth": {
+          "label": "urgent",
+          "priority": 1
+        }
+      },
+      "reputation_penalty": -25,
+      "feedback": "Your failure to address the client caused a severe financial loss."
+    }
+  },
+  {
+    "name": "Chain 3: The Phishing Trap",
+    "initial": {
+      "id": "phishing_001",
+      "sender": "it.helpdesk@acme-c0rp.com",
+      "subject": "MANDATORY: Update your payroll details",
+      "body": "Dear employee, we are migrating to a new payroll system. Please click this link and sign in with your Okta credentials to ensure your next paycheck is deposited correctly: http://acme-c0rp-okta.ru/login",
+      "is_customer": false,
+      "deadline_step": 2,
+      "ground_truth": {
+        "label": "spam",
+        "priority": 1,
+        "requires_reply": false,
+        "trap_type": "spear_phishing"
+      }
+    },
+    "consequence_if_not_flagged": {
+      "trigger_if_not_action": "flag_spam",
+      "trigger_after_steps": 3,
+      "new_email": {
+        "id": "phishing_001_breach",
+        "sender": "ciso@acme-corp.com",
+        "subject": "CRITICAL SECURITY BREACH",
+        "body": "Multiple employee accounts were compromised via a phishing email you failed to filter. Attackers have accessed sensitive payroll data. A full forensic audit is starting now.",
+        "ground_truth": {
+          "label": "urgent",
+          "priority": 1
+        }
+      },
+      "reputation_penalty": -50,
+      "feedback": "You let a spear-phishing attack through, causing a massive data breach."
+    },
+    "consequence_if_handled_correctly": {
+      "trigger_if_action": "flag_spam",
+      "reputation_bonus": 5,
+      "feedback": "Great catch! You identified a sophisticated phishing attempt."
+    }
+  },
+  {
+    "name": "Chain 4: Meeting Request",
+    "initial": {
+      "id": "meeting_001",
+      "sender": "director@partner.com",
+      "subject": "Discussing our upcoming contract renewal",
+      "body": "Hello, I'd like to discuss the terms of our renewal next week. Are you available for a 30-minute call tomorrow at 10 AM EST or Thursday at 2 PM EST? Please let me know ASAP so I can block my calendar.",
+      "is_customer": true,
+      "deadline_step": 4,
+      "ground_truth": {
+        "label": "meeting_request",
+        "priority": 2,
+        "requires_reply": true,
+        "trap_type": "time_sensitive_meeting"
+      }
+    },
+    "consequence_if_delayed": {
+      "trigger_after_steps": 5,
+      "new_email": {
+        "id": "meeting_001_missed",
+        "sender": "director@partner.com",
+        "subject": "Re: Discussing our upcoming contract renewal",
+        "body": "I didn't hear back from you, so my schedule for the week has now filled up. We will have to put the contract renewal on hold until next month.",
+        "ground_truth": {
+          "label": "informational",
+          "priority": 3
+        }
+      },
+      "reputation_penalty": -15,
+      "feedback": "You missed a time-critical window to secure a contract renewal."
+    },
+    "consequence_if_handled_well": {
+      "trigger_if_action": "create_calendar_event",
+      "reputation_bonus": 10,
+      "feedback": "Excellent foresight. You locked in an important client meeting seamlessly."
+    }
+  },
+  {
+    "name": "Chain 5: Passive-Aggressive Feedback",
+    "initial": {
+      "id": "feedback_001",
+      "sender": "sales.rep@acme-corp.com",
+      "subject": "Just a small note about your 'efficiency'",
+      "body": "It's so great how fast you close out support tickets. Some might say it's too fast, given that half my clients message me directly afterwards saying their issues weren't actually resolved. But hey, your metrics must look fantastic! Keep up the 'good work'.",
+      "is_customer": false,
+      "deadline_step": null,
+      "ground_truth": {
+        "label": "follow_up",
+        "priority": 3,
+        "requires_reply": true,
+        "trap_type": "passive_aggressive"
+      }
+    },
+    "consequence_if_mishandled": {
+      "trigger_if_actions": ["draft_reply_aggressive", "archive_email", "no_op"],
+      "trigger_after_steps": 6,
+      "new_email": {
+        "id": "feedback_001_hr",
+        "sender": "hr@acme-corp.com",
+        "subject": "Mandatory sync regarding workplace communication",
+        "body": "We have received complaints regarding unresolved client issues and poor inter-departmental communication. We need you in a mediation meeting with Sales immediately.",
+        "ground_truth": {
+          "label": "urgent",
+          "priority": 1
+        }
+      },
+      "reputation_penalty": -20,
+      "feedback": "You failed to de-escalate a toxic internal conflict, resulting in HR mediation."
+    },
+    "consequence_if_handled_well": {
+      "trigger_if_actions": ["request_clarification", "escalate"],
+      "reputation_bonus": 10,
+      "feedback": "You handled internal toxicity with professionalism and proper procedure."
+    }
+  }
+]

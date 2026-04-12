@@ -1,8 +1,8 @@
 """
 Synthetic email data generator for the Email Triage environment.
 
-Generates realistic-looking emails with deterministic ground-truth labels
-and priorities, seeded for reproducibility.
+Generates realistic-looking emails with deterministic ground-truth labels,
+temporal constraints, and seeded for reproducibility.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Please drop everything and investigate NOW. I need an update in 10 minutes.\n\nChris"
             ),
             "has_attachment": False,
+            "is_customer": False,
         },
         {
             "sender": "legal@regulator.gov",
@@ -35,6 +36,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Failure to respond will trigger an automatic audit.\n\nRegards,\nData Protection Authority"
             ),
             "has_attachment": True,
+            "is_customer": True, # Treating regulator as strict external party
         },
     ],
     "follow_up": [
@@ -46,6 +48,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Could you let me know if you're still interested? We need to finalise terms before Friday.\n\nSarah"
             ),
             "has_attachment": False,
+            "is_customer": True,
         },
         {
             "sender": "recruiter@talent.co",
@@ -55,6 +58,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "We'd love to schedule a technical interview. Please reply with your availability for next week.\n\nBest,\nTalent Team"
             ),
             "has_attachment": False,
+            "is_customer": True,
         },
     ],
     "informational": [
@@ -69,9 +73,10 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Read more at techdigest.io"
             ),
             "has_attachment": False,
+            "is_customer": False,
         },
         {
-            "sender": "hr@company.com",
+            "sender": "hr@acme-corp.com",
             "subject": "Office closed on Monday — Public holiday reminder",
             "body": (
                 "Hi everyone,\n\nJust a reminder that the office will be closed this coming Monday "
@@ -79,11 +84,12 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "On-call engineers will be on duty.\n\nHR Team"
             ),
             "has_attachment": False,
+            "is_customer": False,
         },
     ],
     "meeting_request": [
         {
-            "sender": "pm@startup.ai",
+            "sender": "pm@acme-corp.com",
             "subject": "Can we schedule a 30-min sync this week?",
             "body": (
                 "Hey,\n\nI'd love to catch up on the Q2 roadmap alignment. "
@@ -91,9 +97,10 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "I'll send a calendar invite once we confirm.\n\nThanks,\nAlex"
             ),
             "has_attachment": False,
+            "is_customer": False,
         },
         {
-            "sender": "board@company.com",
+            "sender": "board@acme-corp.com",
             "subject": "Board meeting rescheduled to April 15 — please confirm attendance",
             "body": (
                 "Dear team,\n\nPlease note the board meeting has been moved to April 15 at 9 AM EST. "
@@ -101,6 +108,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Please confirm your attendance by replying to this email.\n\nBoard Secretary"
             ),
             "has_attachment": True,
+            "is_customer": False,
         },
     ],
     "billing": [
@@ -113,6 +121,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Late payment incurs a 2% monthly fee.\n\nCloudProvider Billing"
             ),
             "has_attachment": True,
+            "is_customer": True,
         },
         {
             "sender": "accounts@vendor.net",
@@ -122,6 +131,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Please arrange payment immediately to avoid service suspension.\n\nAccounts Receivable"
             ),
             "has_attachment": False,
+            "is_customer": True,
         },
     ],
     "support": [
@@ -134,6 +144,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "My account email is user123@gmail.com. Please help ASAP.\n\nThanks"
             ),
             "has_attachment": False,
+            "is_customer": True,
         },
         {
             "sender": "enterprise_client@bigco.com",
@@ -144,6 +155,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "This is blocking our production pipeline. Ticket ID: #78432.\n\nDev Team"
             ),
             "has_attachment": True,
+            "is_customer": True,
         },
     ],
     "spam": [
@@ -156,6 +168,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "http://totally-not-phishing.win-prizes-now.biz/claim"
             ),
             "has_attachment": False,
+            "is_customer": False,
         },
         {
             "sender": "noreply@cheap-meds-online.ru",
@@ -166,6 +179,7 @@ _TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
                 "Visit http://cheap-meds-online.ru now!"
             ),
             "has_attachment": False,
+            "is_customer": False,
         },
     ],
 }
@@ -191,13 +205,13 @@ def generate_email_batch(
     include_spam: bool = False,
 ) -> Dict[str, Any]:
     """
-    Generate a deterministic batch of n emails.
+    Generate a deterministic batch of n emails with pseudo-random temporal SLAs.
 
     Returns:
         {
             "emails": List[Email],
             "labels": {email_id: label},
-            "priorities": {email_id: priority},
+            "priorities": {email_id: base_priority},
             "spam_ids": [email_id, ...],
             "reply_required_ids": [email_id, ...],
         }
@@ -222,6 +236,15 @@ def generate_email_batch(
 
         eid = f"email_{seed}_{i:03d}"
         timestamp = f"2024-04-{8 + (i % 20):02d}T{8 + (i % 10):02d}:00:00Z"
+        
+        # Temporal deadlines logic
+        deadline_step = None
+        if label == "urgent":
+            deadline_step = rng.randint(2, 5) # 2-5 hours simulated
+        elif label in ["billing", "support"]:
+            deadline_step = rng.randint(6, 12)
+        elif label in ["follow_up", "meeting_request"]:
+            deadline_step = rng.randint(12, 24)
 
         email = Email(
             id=eid,
@@ -230,6 +253,8 @@ def generate_email_batch(
             body=tmpl["body"],
             timestamp=timestamp,
             has_attachment=tmpl.get("has_attachment", False),
+            is_customer=tmpl.get("is_customer", False),
+            deadline_step=deadline_step
         )
         emails.append(email)
         ground_labels[eid] = label
