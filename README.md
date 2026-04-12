@@ -1,3 +1,11 @@
+---
+title: Email Triage OpenEnv
+emoji: 📧
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+pinned: false
+---
 # 📧 Email Triage: OpenEnv RL Environment
 
 ## 🎯 Overview
